@@ -177,7 +177,7 @@ def color(n, residentes):
 
 def tag(n, res):
     bg, fg = color(n, res)
-    return f'<span class="tag" style="background:{bg};color:{fg}">{html.escape(n)}</span>'
+    return f'<span class="tag" data-n="{html.escape(n)}" style="background:{bg};color:{fg}">{html.escape(n)}</span>'
 
 
 def tags(names, res):
@@ -297,7 +297,42 @@ tr.wk td{background:var(--bg2);font-weight:600;font-size:13.5px;padding:6px 10px
 .ev.at{border-color:#7fb592}.ev.ct{border-color:#e08b8b}.ev.cl{border-color:#b39bd0}.ev.ot{border-color:#c9b48a}
 .ev.off .evt{color:var(--muted)}
 footer{margin-top:40px;color:var(--faint);font-size:12.5px}
-@media (max-width:700px){main{padding:28px 16px 60px}h1{font-size:30px}.props{grid-template-columns:110px 1fr}.months{float:none;display:block;margin-bottom:10px}.months a{margin:0 12px 0 0}}
+.only-m{display:none}
+.card{border:1px solid var(--line);border-radius:6px;margin:0 0 10px;overflow:hidden;scroll-margin-top:12px}
+.dh-m{display:flex;justify-content:space-between;align-items:center;font-weight:600;font-size:15px;padding:9px 12px;border-bottom:1px solid var(--line)}
+.hoy{display:none;font-size:11.5px;font-weight:600;background:#37352f;color:#fff;border-radius:3px;padding:1px 6px}
+.card.today{border-color:#37352f}.card.today .hoy{display:inline-block}
+.fer{padding:10px 12px;color:var(--muted);font-size:14px}
+.evm{padding:8px 12px 2px;border-bottom:1px solid var(--line)}
+.fm{display:flex;align-items:flex-start;gap:10px;padding:6px 12px;border-bottom:1px solid var(--line)}
+.fm:last-child{border-bottom:0}
+.fm.q{background:#f1f7fd}.fm.m{background:#fdf3f6}.fm.r{background:#fffaea}
+.fl{width:136px;flex:none;font-size:13.5px;font-weight:500;line-height:1.3;padding-top:2px}
+.fl span{display:block;font-size:11.5px;font-weight:400;color:var(--muted)}
+.ft{flex:1}
+.vac{color:var(--faint)}
+.wkm{margin:22px 0 6px}
+.avm{font-size:13px;color:var(--muted);margin:-2px 0 10px}
+.filtro{display:none;font-size:13px;color:var(--muted);margin:4px 0 0}
+.filtro button{font:inherit;color:var(--muted);background:none;border:0;border-bottom:1px solid var(--line);padding:0;margin-left:8px;cursor:pointer}
+body.fil .filtro{display:block}
+.lg .tag{cursor:pointer}
+body.fil .tag{opacity:.28}
+body.fil .tag.sel{opacity:1;box-shadow:0 0 0 1.5px currentColor}
+@media (max-width:700px){
+  .only-d{display:none}.only-m{display:block}
+  main{padding:22px 14px 60px}
+  h1{font-size:26px}
+  .months{float:none;display:flex;gap:6px;margin:0 0 12px}
+  .months a{margin:0;padding:4px 10px;border:1px solid var(--line);border-radius:999px}
+  .months a.on{background:#37352f;color:#fff;border-color:#37352f}
+  .props{grid-template-columns:1fr;row-gap:2px}
+  .props .k{margin-top:6px}
+  .callout{padding:10px 12px}
+  .tag{font-size:14px;line-height:22px;padding:0 7px}
+  .lg{margin:0 10px 2px 0}
+  footer{margin-top:24px}
+}
 @media print{main{padding:0;max-width:none}nav,.months{display:none}h2{break-before:page}h2:first-of-type{break-before:auto}.scroll{overflow:visible}table{min-width:0;break-inside:avoid}h3{break-after:avoid}}
 """
 
@@ -317,6 +352,48 @@ def titulo_semana(days, mes):
     return f"Semana del {a.day} al {b.day}"
 
 
+def eventos_dia(mes, d, res):
+    evs = ""
+    residentes = dict(res)
+    for i in sorted(mes.on(d, lambda i: i["actividad"] in ACADEMICAS), key=lambda i: (i["st"] or datetime.min.replace(tzinfo=TZ))):
+        a, c = i["actividad"], i["clase"]
+        off = "vacaciones" in c.lower()
+        cls = "off" if off else {"Ateneo interno": "at", "Comité de tumores": "ct", "Clase interna": "cl"}.get(a, "ot")
+        hora = f" · {hhmm(i['st'])}" if i["st"] else ""
+        if off:
+            evs += f'<div class="ev off"><div class="evt">{html.escape(a)}</div><div class="evs">Sin {a.split()[0].lower()} (vacaciones)</div></div>'
+            continue
+        detalle = c if a in ("Clase interna", "Clase facultad", "Jornada/Congreso", "Curso obligatorio", "Reunión", "Club de pato", "Club de lectura", "Correlación Macro-Micro", "Clase con onco") else ""
+        quien = [n for n in i["names"] if n[0] in residentes]
+        otros = [n[0] for n in i["names"] if n[0] not in residentes and n[0] not in ("Otro",)]
+        if otros:
+            detalle = (detalle + " · " if detalle else "") + ", ".join(otros)
+        evs += (f'<div class="ev {cls}"><div class="evt">{html.escape(a + hora)}</div>'
+                + (f'<div class="evs">{html.escape(detalle)}</div>' if detalle else "")
+                + (f"<div>{tags(quien, res)}</div>" if quien else "") + "</div>")
+    return evs
+
+
+def grid_semana(mes, days, res):
+    residentes = dict(res)
+    grid = {k: [[] for _ in range(5)] for k, *_ in FILAS}
+    horas_res = set()
+    for di, d in enumerate(days):
+        for i in mes.on(d, lambda i: True):
+            a = i["actividad"]
+            key = {"Quirófano Mañana": "QM", "Quirófano Tarde": "QT", "Reserva": "RE"}.get(a)
+            if a == "Macro":
+                key = slot_macro(i)
+            if not key:
+                continue
+            if key == "RE" and i["st"]:
+                horas_res.add(hhmm(i["st"]))
+            for n in i["names"]:
+                if n[0] in residentes and n not in grid[key][di]:
+                    grid[key][di].append(n)
+    return grid, horas_res
+
+
 def bloque_academico(mes, res):
     head = "<tr>" + "".join(f"<th>{d}</th>" for d in DIAS) + "</tr>"
     body = []
@@ -330,26 +407,8 @@ def bloque_academico(mes, res):
             evs = ""
             if feriado(mes, d) and not fuera:
                 evs += '<div class="ev off"><div class="evt">Feriado</div></div>'
-            for i in sorted(mes.on(d, lambda i: i["actividad"] in ACADEMICAS), key=lambda i: (i["st"] or datetime.min.replace(tzinfo=TZ))):
-                if fuera:
-                    break
-                a, c = i["actividad"], i["clase"]
-                off = "vacaciones" in c.lower()
-                cls = "off" if off else {"Ateneo interno": "at", "Comité de tumores": "ct", "Clase interna": "cl"}.get(a, "ot")
-                hora = f" · {hhmm(i['st'])}" if i["st"] else ""
-                if off:
-                    evs += f'<div class="ev off"><div class="evt">{html.escape(a)}</div><div class="evs">Sin {a.split()[0].lower()} (vacaciones)</div></div>'
-                    continue
-                titulo = a + hora
-                detalle = c if a in ("Clase interna", "Clase facultad", "Jornada/Congreso", "Curso obligatorio", "Reunión", "Club de pato", "Club de lectura", "Correlación Macro-Micro", "Clase con onco") else ""
-                residentes = dict(res)
-                quien = [n for n in i["names"] if n[0] in residentes]
-                otros = [n[0] for n in i["names"] if n[0] not in residentes and n[0] not in ("Otro",)]
-                if otros:
-                    detalle = (detalle + " · " if detalle else "") + ", ".join(otros)
-                evs += (f'<div class="ev {cls}"><div class="evt">{html.escape(titulo)}</div>'
-                        + (f'<div class="evs">{html.escape(detalle)}</div>' if detalle else "")
-                        + (f"<div>{tags(quien, res)}</div>" if quien else "") + "</div>")
+            if not fuera:
+                evs += eventos_dia(mes, d, res)
             cells.append(f'<td><div class="dn{" out" if fuera else ""}">{d.day}</div>{evs}</td>')
         body.append("<tr>" + "".join(cells) + "</tr>")
     return f'<div class="scroll"><table class="cal">{head}{"".join(body)}</table></div>'
@@ -359,21 +418,7 @@ def bloque_turnos(mes, res):
     out = []
     residentes = dict(res)
     for days in mes.weeks:
-        grid = {k: [[] for _ in range(5)] for k, *_ in FILAS}
-        horas_res = set()
-        for di, d in enumerate(days):
-            for i in mes.on(d, lambda i: True):
-                a = i["actividad"]
-                key = {"Quirófano Mañana": "QM", "Quirófano Tarde": "QT", "Reserva": "RE"}.get(a)
-                if a == "Macro":
-                    key = slot_macro(i)
-                if not key:
-                    continue
-                if key == "RE" and i["st"]:
-                    horas_res.add(hhmm(i["st"]))
-                for n in i["names"]:
-                    if n[0] in residentes and n not in grid[key][di]:
-                        grid[key][di].append(n)
+        grid, horas_res = grid_semana(mes, days, res)
         th = '<tr><th class="lab">Turno</th>' + "".join(
             f"<th>{DIAS_C[i]} {d.day}</th>" for i, d in enumerate(days)) + "</tr>"
         rows = []
@@ -397,6 +442,39 @@ def bloque_turnos(mes, res):
         av = avisos_semana(mes, days)
         out.append(f'<h3>{titulo_semana(days, mes)}' + (f' <span class="muted">· {html.escape(" · ".join(av))}</span>' if av else "")
                    + f'</h3><div class="scroll"><table class="db">{th}{"".join(rows)}</table></div>')
+    return "".join(out)
+
+
+def bloque_movil(mes, res):
+    out = []
+    for days in mes.weeks:
+        grid, horas_res = grid_semana(mes, days, res)
+        av = avisos_semana(mes, days)
+        out.append(f'<h3 class="wkm">{titulo_semana(days, mes)}</h3>'
+                   + (f'<div class="avm">{html.escape(" · ".join(av))}</div>' if av else ""))
+        for di, d in enumerate(days):
+            if not (mes.first <= d <= mes.last):
+                continue
+            cab = f'<div class="dh-m"><span>{DIAS[d.weekday()]} {d.day}</span><span class="hoy">Hoy</span></div>'
+            if feriado(mes, d):
+                out.append(f'<div class="card" data-d="{d.isoformat()}">{cab}<div class="fer">Feriado</div></div>')
+                continue
+            filas = ""
+            for key, label, h, cls in FILAS:
+                v = grid[key][di]
+                if key in ("QM", "QT"):
+                    if d.weekday() == 4 and not v:
+                        continue
+                    h = ("8–14 h" if key == "QM" else "14–18 h") if d.weekday() == 3 else ("8–13 h" if key == "QM" else "13–18 h")
+                if key == "RE":
+                    if not v:
+                        continue
+                    h = (" / ".join(sorted(horas_res)) + " h") if horas_res else ""
+                filas += (f'<div class="fm {cls}"><div class="fl">{label}<span>{h}</span></div>'
+                          f'<div class="ft">{tags(v, res) if v else "<span class=vac>—</span>"}</div></div>')
+            evs = eventos_dia(mes, d, res)
+            out.append(f'<div class="card" data-d="{d.isoformat()}">{cab}'
+                       + (f'<div class="evm">{evs}</div>' if evs else "") + filas + "</div>")
     return "".join(out)
 
 
@@ -449,14 +527,41 @@ def pagina(mes, meses_links, ahora):
   <div class="k">Período</div><div>{periodo}</div>
   <div class="k">Residentes</div><div>{legend}</div>
 </div>
+<div class="filtro">Mostrando solo a <b id="fn"></b> <button type="button" id="fx">Ver a todos</button></div>
 <div class="callout"><ul>{avisos}</ul></div>
+<div class="only-d">
 <nav><a href="#academico">Académico</a><a href="#turnos">Quirófano, macro y reserva</a></nav>
 <h2 id="academico">Académico</h2>
 {bloque_academico(mes, res)}
 <h2 id="turnos">Quirófano, macro y reserva</h2>
 <p class="muted sm" style="margin:0">Quirófano: mañana 8–13 h y tarde 13–18 h (los jueves, 8–14 h y 14–18 h). Macro: mañana 8–11 h, mediodía 11–15 h y tarde 15–18 h.</p>
 {bloque_turnos(mes, res)}
+</div>
+<div class="only-m">
+<p class="muted sm" style="margin:10px 0 0">Tocá tu nombre arriba para ver solo tus turnos.</p>
+{bloque_movil(mes, res)}
+</div>
 <footer>Se actualiza solo desde Notion. Última actualización: {ahora.day} de {MESES[ahora.month-1]} de {ahora.year}, {ahora.hour}:{ahora.minute:02d} h.</footer>
+<script>
+(function(){{
+  var hoy=new Date(), p=function(n){{return (n<10?"0":"")+n}};
+  var k=hoy.getFullYear()+"-"+p(hoy.getMonth()+1)+"-"+p(hoy.getDate());
+  var c=document.querySelector('.card[data-d="'+k+'"]');
+  if(c){{c.classList.add("today"); if(window.matchMedia("(max-width:700px)").matches && !location.hash){{c.scrollIntoView();}}}}
+  function set(n){{
+    try{{n?localStorage.setItem("res",n):localStorage.removeItem("res")}}catch(e){{}}
+    document.body.classList.toggle("fil",!!n);
+    document.querySelectorAll(".tag").forEach(function(t){{t.classList.toggle("sel",t.dataset.n===n)}});
+    document.getElementById("fn").textContent=n||"";
+  }}
+  document.querySelectorAll(".lg .tag").forEach(function(t){{
+    t.addEventListener("click",function(){{set(document.body.classList.contains("fil")&&t.classList.contains("sel")?null:t.dataset.n)}});
+  }});
+  document.getElementById("fx").addEventListener("click",function(){{set(null)}});
+  var g=null; try{{g=localStorage.getItem("res")}}catch(e){{}}
+  if(g && document.querySelector('.lg .tag[data-n="'+g+'"]')) set(g);
+}})();
+</script>
 </main>
 </body>
 </html>
