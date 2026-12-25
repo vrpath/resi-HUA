@@ -491,7 +491,6 @@ def avisos_mes(mes):
             out.append(f"{y_lista(quien)} está{n} en rotación externa del {rango(a0, b0)}.")
         else:
             out.append(f"{tipo}: del {rango(a0, b0)}.")
-    out.append("Los viernes no hay quirófano para residentes.")
     return out
 
 
