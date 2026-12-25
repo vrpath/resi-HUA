@@ -24,6 +24,7 @@ DIAS_C = ["Lun", "Mar", "Mié", "Jue", "Vie"]
 COLORES = {
     "Valen":   ("#dbeddb", "#1c3829"),
     "Martina": ("#e8f3d6", "#34481a"),
+    "Marti":   ("#e8f3d6", "#34481a"),
     "Vero":    ("#fadec9", "#49290e"),
     "Cata":    ("#fbf0c8", "#4a3a0a"),
     "Fran":    ("#f9dde6", "#4c1f30"),
@@ -277,13 +278,15 @@ table{border-collapse:collapse;width:100%;min-width:860px;font-size:14px;table-l
 th{font-weight:500;color:var(--muted);text-align:left;padding:7px 10px;border-top:1px solid var(--line);border-bottom:1px solid var(--line)}
 td{padding:6px 10px;border-bottom:1px solid var(--line);vertical-align:top}
 th+th,td+td{border-left:1px solid var(--line)}
-table.db th.lab,table.db td.lab{width:170px;position:sticky;left:0;background:#fff;z-index:1}
+table.db th.lab,table.db td.lab{width:170px;position:sticky;left:0;z-index:1}
 td.lab{display:flex;gap:9px;align-items:stretch;font-weight:500}
 td.lab .bar{width:3px;border-radius:2px;flex:none}
 tr.q .bar{background:#9bbbe0} tr.m .bar{background:#e3a3b8} tr.r .bar{background:#e8c96f}
+tr.q td{background:#f1f7fd} tr.m td{background:#fdf3f6} tr.r td{background:#fffaea}
+table.db th.lab{background:#fff}
 tr.gap td{border-top:1px solid rgba(55,53,47,.16)}
-td.na{color:var(--faint);font-size:13px;background:var(--bg2)}
-tr:hover td:not(.lab):not(.na){background:var(--hover)}
+td.na{color:var(--faint);font-size:13px}
+tr:hover td:not(.lab):not(.na){filter:brightness(.985)}
 table.cal td{height:112px}
 tr.wk td{background:var(--bg2);font-weight:600;font-size:13.5px;padding:6px 10px;height:auto}
 .dn{font-size:13px;color:var(--muted);margin-bottom:4px}
