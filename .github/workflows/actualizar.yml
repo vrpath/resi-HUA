@@ -1,0 +1,38 @@
+name: Actualizar cronograma desde Notion
+
+on:
+  schedule:
+    - cron: "*/30 * * * *"
+  workflow_dispatch: {}
+
+permissions:
+  contents: write
+
+concurrency:
+  group: cronograma
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Generar páginas
+        env:
+          NOTION_TOKEN: ${{ secrets.NOTION_TOKEN }}
+        run: python build.py
+      - name: Guardar cambios
+        run: |
+          git add -A *.html
+          if git diff --cached --quiet -I 'Última actualización'; then
+            echo "Sin cambios en Notion."
+            git reset -q
+          else
+            git config user.name "cronograma-bot"
+            git config user.email "cronograma-bot@users.noreply.github.com"
+            git commit -m "Actualizar cronograma desde Notion"
+            git push
+          fi
